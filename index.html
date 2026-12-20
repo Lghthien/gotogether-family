@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>GoTogether</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+        integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="
+        crossorigin="anonymous" referrerpolicy="no-referrer">
+  <style>
+    /* Colors follow the app's design system (docs/design-guidelines.md). */
+    :root {
+      --bg: #fbf8f3;
+      --surface: #fffefc;
+      --surface-2: #f3efe7;
+      --text: #1c1e1a;
+      --muted: #4a4f45;
+      --border: #ddd8cc;
+      --primary: #16775f;
+      --on-primary: #ffffff;
+      --primary-soft: #d6eee3;
+      --on-primary-soft: #0a4a3b;
+      --ok: #2e7d32;
+      --behind: #c97800;
+      --sos: #c62828;
+      --nosignal: #757575;
+      --ok-soft: #ddf1dd;      --on-ok-soft: #1b5e20;
+      --warn-soft: #ffebc2;    --on-warn-soft: #6b4000;
+      --sos-soft: #fde0de;     --on-sos-soft: #9f1d1d;
+      --gray-soft: #ece8df;    --on-gray-soft: #3f433b;
+      --shadow: 0 4px 16px rgba(40, 36, 20, .08), 0 1px 2px rgba(40, 36, 20, .06);
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1210;
+        --surface: #151a16;
+        --surface-2: #1d231e;
+        --text: #e4e6e0;
+        --muted: #bfc6bb;
+        --border: #2b332d;
+        --primary: #6fd3b4;
+        --on-primary: #00382b;
+        --primary-soft: #0b4f40;
+        --on-primary-soft: #b5f1dc;
+        --ok-soft: #16361a;      --on-ok-soft: #9be3a0;
+        --warn-soft: #3d2a00;    --on-warn-soft: #ffc76b;
+        --sos-soft: #4a1512;     --on-sos-soft: #ffb4ab;
+        --gray-soft: #272d28;    --on-gray-soft: #c4c9c0;
+        --shadow: 0 0 0 rgba(0, 0, 0, 0);
+      }
+      .leaflet-tile-pane { filter: brightness(.78) contrast(1.05) saturate(.85); }
+      .leaflet-container { background: #1b211c; }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, p { margin: 0; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px 12px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+    .head-row { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      flex: none; width: 40px; height: 40px; border-radius: 12px;
+      background: var(--primary); color: var(--on-primary);
+      display: grid; place-items: center;
+    }
+    .mark svg { width: 30px; height: 30px; }
+    .title { flex: 1; min-width: 0; }
+    h1 {
+      font-size: 17px; line-height: 1.3; font-weight: 700;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 0 18px;
+      border-radius: 14px; border: 0; cursor: pointer;
+      background: var(--primary); color: var(--on-primary);
+      text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap;
+    }
+    .btn.secondary {
+      background: var(--surface); color: var(--primary);
+      border: 1px solid var(--border); min-height: 44px; padding: 0 16px;
+      box-shadow: var(--shadow);
+    }
+    .btn.tonal { background: var(--primary-soft); color: var(--on-primary-soft); }
+    .btn:hover { filter: brightness(1.05); }
+
+    /* Route progress under the title */
+    #progress { display: none; margin-top: 10px; }
+    #progress.show { display: block; }
+    .progress-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .progress-label strong { color: var(--text); font-weight: 600; }
+    .track { position: relative; height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin: 0 7px; }
+    .track .fill { position: absolute; left: 0; top: -1px; bottom: -1px; border-radius: 999px; background: var(--primary); min-width: 8px; transition: width .4s ease-out; }
+    .track .who {
+      position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+      border-radius: 50%; border: 3px solid var(--ok); background: var(--surface);
+      box-shadow: 0 1px 3px rgba(0,0,0,.35);
+    }
+    .track .who.sos { border-color: var(--sos); }
+    .track .who.nosignal, .track .who.paused { border-color: var(--nosignal); }
+
+    /* ---- Banners ---- */
+    #banner, #sosBanner { display: none; padding: 10px 16px; font-size: 14px; font-weight: 500; }
+    #banner { background: var(--warn-soft); color: var(--on-warn-soft); }
+    #sosBanner { background: var(--sos); color: #fff; font-weight: 700; }
+    #banner.show, #sosBanner.show { display: block; }
+
+    /* ---- Layout ---- */
+    main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+    #map { flex: 1; min-height: 240px; background: var(--surface-2); }
+    #panel {
+      max-height: 48vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      margin-top: -16px; position: relative; z-index: 500;
+      box-shadow: 0 -6px 20px rgba(40, 36, 20, .08);
+    }
+    @media (min-width: 900px) {
+      main { flex-direction: row; }
+      #map { flex: 1; min-height: 0; }
+      #panel {
+        flex: none; width: 400px; max-height: none; margin: 0;
+        border-radius: 0; border-top: 0; border-left: 1px solid var(--border);
+        box-shadow: none; padding: 20px;
+      }
+    }
+    @media (prefers-color-scheme: dark) { #panel { box-shadow: none; } }
+
+    #panel h2 { font-size: 15px; font-weight: 700; margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+    #panel h2:first-child { margin-top: 0; }
+    #panel h2 .count { font-weight: 500; color: var(--muted); font-size: 13px; }
+    .empty { color: var(--muted); padding: 20px 12px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+
+    /* ---- ETA cards ---- */
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+    .tile.wide { grid-column: 1 / -1; }
+    .tile .k { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .tile .v { font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+    .tile .v small { font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+    .tile .n { font-size: 12px; color: var(--muted); }
+    .tile.late { background: var(--warn-soft); border-color: transparent; }
+    .tile.late .k, .tile.late .v, .tile.late .v small, .tile.late .n { color: var(--on-warn-soft); }
+
+    /* ---- Members ---- */
+    .members { display: flex; flex-direction: column; gap: 8px; }
+    .member {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 12px; min-height: 64px; cursor: pointer; box-shadow: var(--shadow);
+    }
+    .member:hover { border-color: var(--primary); }
+    .member.sos { background: var(--sos-soft); border-color: var(--sos); }
+    .avatar {
+      flex: none; width: 42px; height: 42px; border-radius: 50%;
+      display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
+      background: var(--primary); border: 3px solid var(--ok);
+      box-shadow: 0 0 0 2px var(--surface);
+      text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    }
+    .avatar.behind { border-color: var(--behind); }
+    .avatar.sos { border-color: var(--sos); }
+    .avatar.nosignal, .avatar.paused { border-color: var(--nosignal); }
+    .member .body { flex: 1; min-width: 0; }
+    .member .name { font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .member .meta { color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .member.sos .meta { color: var(--on-sos-soft); }
+    .pill {
+      flex: none; display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4;
+      background: var(--ok-soft); color: var(--on-ok-soft); white-space: nowrap;
+    }
+    .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .pill.sos { background: var(--sos); color: #fff; }
+    .pill.nosignal, .pill.paused { background: var(--gray-soft); color: var(--on-gray-soft); }
+
+    /* ---- Milestones ---- */
+    .steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .step { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .step:last-child { border-bottom: 0; }
+    .step .ico { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border); font-size: 13px; font-weight: 700; color: var(--muted); }
+    .step .txt { flex: 1; min-width: 0; font-weight: 500; }
+    .step .when { color: var(--muted); font-size: 13px; text-align: right; }
+    .step.done .ico { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .step.done .txt { color: var(--muted); }
+    .step.next { background: var(--primary-soft); border-radius: var(--radius); }
+    .step.next .ico { border-color: var(--primary); color: var(--primary); background: var(--surface); }
+    .step.next .txt { font-weight: 700; color: var(--on-primary-soft); }
+    .step.next .when { color: var(--on-primary-soft); }
+
+    /* ---- Skeleton ---- */
+    .sk { border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 50%, var(--surface-2) 75%); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+    @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+    /* ---- Full-area states ---- */
+    #state {
+      position: absolute; inset: 0; z-index: 1000; display: none;
+      align-items: center; justify-content: center; text-align: center;
+      padding: 24px; background: var(--bg);
+    }
+    #state.show { display: flex; }
+    #state .box { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #state .badge { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--on-primary-soft); margin-bottom: 8px; }
+    #state .badge.bad { background: var(--warn-soft); color: var(--on-warn-soft); }
+    #state .badge svg { width: 44px; height: 44px; }
+    #state h2 { font-size: 20px; line-height: 1.3; }
+    #state p { color: var(--muted); margin-bottom: 8px; }
+
+    /* ---- Map bits ---- */
+    .pin { width: 26px; height: 26px; border-radius: 50%; border: 4px solid var(--ok); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    .pin.behind { border-color: var(--behind); }
+    .pin.sos { border-color: var(--sos); }
+    .pin.nosignal, .pin.paused { border-color: var(--nosignal); }
+    .wp { width: 12px; height: 12px; background: #fff; border: 3px solid var(--primary); border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+    .leaflet-container { font: inherit; }
+    .leaflet-popup-content-wrapper { border-radius: 14px; background: var(--surface); color: var(--text); }
+    .leaflet-popup-tip { background: var(--surface); }
+    .leaflet-popup-content { margin: 12px 14px; line-height: 1.45; }
+    .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sk { animation: none; }
+      .track .fill { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><defs><clipPath id="pinclip"><path d="M12 21.6c-.7 0-1.3-.4-1.7-.9L6 15.2A7.2 7.2 0 1 1 18 15.2l-4.3 5.5c-.4.5-1 .9-1.7.9z"/></clipPath></defs><path d="M12 21.6c-.7 0-1.3-.4-1.7-.9L6 15.2A7.2 7.2 0 1 1 18 15.2l-4.3 5.5c-.4.5-1 .9-1.7.9z" fill="#ffc77e"/><g clip-path="url(#pinclip)"><circle cx="9.3" cy="8.6" r="1.7" fill="#0f5a48"/><path d="M6.5 14.2v-1.1a2.6 2.6 0 0 1 2.6-2.6h.4a2.6 2.6 0 0 1 1.4.4v3.3z" fill="#0f5a48"/><circle cx="14.4" cy="8.2" r="1.85" fill="#0b3d33" stroke="#ffc77e" stroke-width=".7" paint-order="stroke"/><path d="M11.7 14.2v-1.7a2.7 2.7 0 0 1 2.7-2.7 2.7 2.7 0 0 1 2.7 2.7v1.7z" fill="#0b3d33" stroke="#ffc77e" stroke-width=".7" paint-order="stroke"/></g></svg>
+      </div>
+      <div class="title">
+        <h1 id="tripName">GoTogether</h1>
+        <div class="sub" id="tripSub" data-i18n="loading"></div>
+      </div>
+      <a class="btn" id="appBtn" href="#" rel="noopener" data-i18n="appButton"></a>
+    </div>
+    <div id="progress" aria-live="polite"></div>
+  </header>
+  <div id="sosBanner" role="alert"></div>
+  <div id="banner" role="status"></div>
+  <main>
+    <div id="map" data-i18n-aria="mapLabel"></div>
+    <section id="panel" aria-live="polite" data-i18n-aria="panelLabel">
+      <div class="sk" style="height:22px;width:40%;margin-bottom:14px"></div>
+      <div class="sk" style="height:72px;margin-bottom:10px"></div>
+      <div class="sk" style="height:72px;margin-bottom:10px"></div>
+      <div class="sk" style="height:72px"></div>
+    </section>
+    <div id="state" role="alert"><div class="box"></div></div>
+  </main>
+
+  <script>
+  // ---- Language ------------------------------------------------------------
+  // Every visible text lives in this dictionary (vi, en and zh = Traditional
+  // Chinese as used in Taiwan). The language is ?lang=vi|en|zh-TW, else the
+  // browser's first language: vi* -> Vietnamese, Traditional Chinese -> zh,
+  // anything else English. Texts with a count use key_one / key_other in
+  // English.
+  (function () {
+    'use strict';
+
+    var DICT = {
+      vi: {
+        pageTitle: 'GoTogether - Theo dõi chuyến đi',
+        loading: 'Đang tải...',
+        appButton: 'Tải ứng dụng',
+        mapLabel: 'Bản đồ vị trí',
+        panelLabel: 'Chi tiết chuyến đi',
+        fitGroup: 'Xem cả đoàn',
+        zoomIn: 'Phóng to',
+        zoomOut: 'Thu nhỏ',
+        retry: 'Thử lại',
+
+        sosBanner: 'SOS: {names} đang cần giúp đỡ. Hãy gọi điện cho họ ngay.',
+
+        expiredSub: 'Liên kết đã hết hạn',
+        expiredTitle: 'Liên kết này đã hết hạn',
+        expiredText: 'Hãy nhờ người chia sẻ gửi cho bạn liên kết mới.',
+        offlineBanner: 'Mất kết nối, đang thử lại. Dữ liệu hiển thị có thể đã cũ.',
+        errorSub: 'Chưa tải được dữ liệu',
+        notConfiguredTitle: 'Trang chưa được cấu hình',
+        notConfiguredText: 'Trang này chưa được người tạo liên kết cấu hình xong. Hãy nhờ họ kiểm tra lại, hoặc thử lại sau.',
+        notConfiguredSub: 'Thiếu cấu hình',
+        errorTitle: 'Không tải được dữ liệu',
+        errorText: 'Kiểm tra kết nối mạng rồi thử lại. Trang sẽ tự thử lại sau ít giây.',
+        invalidTitle: 'Liên kết không hợp lệ',
+        invalidText: 'Hãy mở đúng liên kết mà người nhà gửi cho bạn.',
+        invalidSub: 'Không có chuyến đi để hiển thị',
+
+        statusOk: 'Bình thường',
+        statusSos: 'SOS',
+        statusNoSignal: 'Mất tín hiệu',
+        statusPaused: 'Tạm dừng chia sẻ',
+
+        tripDefault: 'Chuyến đi',
+        forPerson: 'Dành cho {label}',
+        scopeGroup: 'Cả đoàn',
+        scopeSingle: 'Một người',
+        tripEnded: 'Chuyến đi đã kết thúc',
+        waypointDefault: 'Điểm dừng',
+        memberDefault: 'Thành viên',
+        memberSomeone: 'Một thành viên',
+
+        updatedAgo: 'Cập nhật {ago}',
+        timeUnknown: 'Chưa rõ thời gian',
+        agoSec: '{n} giây trước',
+        agoMin: '{n} phút trước',
+        agoHour: '{n} giờ trước',
+        agoDay: '{n} ngày trước',
+
+        progressDistance: '{done}/{total} km',
+        progressOnRoute: 'trên lộ trình',
+        etaHeading: 'Dự kiến đến nơi',
+        etaExpected: 'Giờ đến dự kiến',
+        etaNoteComputed: '{date} · tính lúc {time}',
+        etaRemaining: 'Còn lại',
+        etaLate: 'Trễ so với kế hoạch',
+        unitKm: 'km',
+        unitMin: 'phút',
+        speedKmh: '{n} km/h',
+
+        locationsHeading: 'Vị trí',
+        peopleCount: '{n} người',
+        noLocations: 'Chưa có vị trí. Trang sẽ tự cập nhật khi có người chia sẻ.',
+        routeCovered: 'Đã đi khoảng {done}/{total} km lộ trình',
+
+        stagesHeading: 'Các chặng',
+        stageDefault: 'Chặng',
+        stagePassed: 'Đã qua {time}',
+        stageNext: 'Chặng tiếp theo',
+        stageExpected: 'Dự kiến {time}'
+      },
+      en: {
+        pageTitle: 'GoTogether - Trip tracking',
+        loading: 'Loading...',
+        appButton: 'Get the app',
+        mapLabel: 'Location map',
+        panelLabel: 'Trip details',
+        fitGroup: 'Show the whole group',
+        zoomIn: 'Zoom in',
+        zoomOut: 'Zoom out',
+        retry: 'Retry',
+
+        sosBanner_one: 'SOS: {names} needs help. Please call them right away.',
+        sosBanner_other: 'SOS: {names} need help. Please call them right away.',
+
+        expiredSub: 'Link expired',
+        expiredTitle: 'This link has expired',
+        expiredText: 'Ask the person who shared it to send you a new link.',
+        offlineBanner: 'Connection lost, retrying. The data shown may be out of date.',
+        errorSub: 'Could not load data',
+        notConfiguredTitle: 'This page is not set up yet',
+        notConfiguredText: 'This page has not been fully set up by whoever shared the link. Ask them to check it, or try again later.',
+        notConfiguredSub: 'Configuration missing',
+        errorTitle: 'Could not load data',
+        errorText: 'Check your connection and try again. The page will retry in a few seconds.',
+        invalidTitle: 'Invalid link',
+        invalidText: 'Open the exact link your family member sent you.',
+        invalidSub: 'No trip to show',
+
+        statusOk: 'Normal',
+        statusSos: 'SOS',
+        statusNoSignal: 'No signal',
+        statusPaused: 'Sharing paused',
+
+        tripDefault: 'Trip',
+        forPerson: 'For {label}',
+        scopeGroup: 'Whole group',
+        scopeSingle: 'One person',
+        tripEnded: 'Trip ended',
+        waypointDefault: 'Stop',
+        memberDefault: 'Member',
+        memberSomeone: 'A member',
+
+        updatedAgo: 'Updated {ago}',
+        timeUnknown: 'Time unknown',
+        agoSec_one: '{n} second ago',
+        agoSec_other: '{n} seconds ago',
+        agoMin_one: '{n} minute ago',
+        agoMin_other: '{n} minutes ago',
+        agoHour_one: '{n} hour ago',
+        agoHour_other: '{n} hours ago',
+        agoDay_one: '{n} day ago',
+        agoDay_other: '{n} days ago',
+
+        progressDistance: '{done}/{total} km',
+        progressOnRoute: 'along the route',
+        etaHeading: 'Estimated arrival',
+        etaExpected: 'Expected arrival',
+        etaNoteComputed: '{date} · calculated at {time}',
+        etaRemaining: 'Remaining',
+        etaLate: 'Behind schedule',
+        unitKm: 'km',
+        unitMin: 'min',
+        speedKmh: '{n} km/h',
+
+        locationsHeading: 'Locations',
+        peopleCount_one: '{n} person',
+        peopleCount_other: '{n} people',
+        noLocations: 'No locations yet. This page updates automatically when someone shares.',
+        routeCovered: 'About {done}/{total} km of the route covered',
+
+        stagesHeading: 'Stages',
+        stageDefault: 'Stage',
+        stagePassed: 'Passed {time}',
+        stageNext: 'Next stage',
+        stageExpected: 'Expected {time}'
+      },
+      zh: {
+        pageTitle: 'GoTogether - 行程追蹤',
+        loading: '載入中…',
+        appButton: '下載 App',
+        mapLabel: '位置地圖',
+        panelLabel: '行程詳情',
+        fitGroup: '查看全隊',
+        zoomIn: '放大',
+        zoomOut: '縮小',
+        retry: '重試',
+
+        sosBanner: 'SOS：{names} 需要協助，請立刻打電話給對方。',
+
+        expiredSub: '連結已過期',
+        expiredTitle: '這個連結已過期',
+        expiredText: '請分享連結的人再傳一個新的連結給你。',
+        offlineBanner: '連線中斷，正在重試。顯示的資料可能不是最新的。',
+        errorSub: '無法載入資料',
+        notConfiguredTitle: '這個頁面尚未設定',
+        notConfiguredText: '分享連結的人還沒完成這個頁面的設定。請對方檢查一下，或稍後再試。',
+        notConfiguredSub: '缺少設定',
+        errorTitle: '無法載入資料',
+        errorText: '請檢查網路連線後再試一次。頁面會在幾秒後自動重試。',
+        invalidTitle: '連結無效',
+        invalidText: '請開啟家人傳給你的完整連結。',
+        invalidSub: '沒有可顯示的行程',
+
+        statusOk: '正常',
+        statusSos: 'SOS',
+        statusNoSignal: '無訊號',
+        statusPaused: '已暫停分享',
+
+        tripDefault: '行程',
+        forPerson: '給 {label}',
+        scopeGroup: '全隊',
+        scopeSingle: '單人',
+        tripEnded: '行程已結束',
+        waypointDefault: '集合點',
+        memberDefault: '隊員',
+        memberSomeone: '一位隊員',
+
+        updatedAgo: '{ago}更新',
+        timeUnknown: '時間不明',
+        agoSec: '{n} 秒前',
+        agoMin: '{n} 分鐘前',
+        agoHour: '{n} 小時前',
+        agoDay: '{n} 天前',
+
+        progressDistance: '{done}/{total} 公里',
+        progressOnRoute: '沿路線',
+        etaHeading: '預計抵達',
+        etaExpected: '預計抵達時間',
+        etaNoteComputed: '{date} · {time} 計算',
+        etaRemaining: '剩餘',
+        etaLate: '比計畫落後',
+        unitKm: '公里',
+        unitMin: '分鐘',
+        speedKmh: '{n} 公里/小時',
+
+        locationsHeading: '位置',
+        peopleCount: '{n} 人',
+        noLocations: '還沒有位置。有人分享時，頁面會自動更新。',
+        routeCovered: '已走完路線約 {done}/{total} 公里',
+
+        stagesHeading: '路段',
+        stageDefault: '路段',
+        stagePassed: '{time} 已經過',
+        stageNext: '下一個路段',
+        stageExpected: '預計 {time}'
+      }
+    };
+
+    // Same rule as the app (lib/core/l10n/l10n.dart): Traditional Chinese
+    // (zh-TW, zh-HK, zh-MO, any zh-Hant, or a bare zh) gets Taiwan Chinese;
+    // Simplified Chinese (zh-CN, zh-SG, zh-MY, zh-Hans) gets English.
+    function chineseKind(tagText) {
+      var parts = String(tagText || '').toLowerCase().replace(/_/g, '-').split('-');
+      if (parts[0] !== 'zh') return null;
+      var rest = parts.slice(1);
+      if (rest.indexOf('hant') !== -1) return 'zh';
+      if (rest.indexOf('hans') !== -1) return null;
+      for (var i = 0; i < rest.length; i++) {
+        if (rest[i] === 'cn' || rest[i] === 'sg' || rest[i] === 'my') return null;
+      }
+      return 'zh';
+    }
+
+    function pickLang() {
+      var q = null;
+      try { q = new URLSearchParams(location.search).get('lang'); } catch (e) { q = null; }
+      q = (q || '').toLowerCase();
+      if (q === 'vi' || q === 'en') return q;
+      if (q && chineseKind(q)) return 'zh';
+      var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+      var first = String(langs[0] || '');
+      if (/^vi(\b|-|_|$)/i.test(first)) return 'vi';
+      return chineseKind(first) || 'en';
+    }
+
+    var lang = pickLang();
+    var tag = lang === 'vi' ? 'vi-VN' : (lang === 'zh' ? 'zh-TW' : 'en');
+    var dict = DICT[lang];
+    var rules, intFmt, decFmt, pctFmt, clockFmt, dateFmt;
+    try {
+      rules = new Intl.PluralRules(tag);
+      intFmt = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 });
+      decFmt = new Intl.NumberFormat(tag, { maximumFractionDigits: 1 });
+      pctFmt = new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 0 });
+      clockFmt = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit' });
+      dateFmt = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' });
+    } catch (e) { /* very old browsers: plain formatting below */ }
+
+    // t('key', {name: value}): a number value is formatted for the language;
+    // when params.n is a number the key_one / key_other variant is chosen.
+    function t(key, params) {
+      var text;
+      if (params && typeof params.n === 'number' && rules) {
+        var cat = rules.select(params.n);
+        text = dict[key + '_' + cat];
+        if (text === undefined) text = dict[key + '_other'];
+      }
+      if (text === undefined) text = dict[key];
+      if (text === undefined) text = DICT.en[key];
+      if (text === undefined) return key;
+      return text.replace(/\{(\w+)\}/g, function (m, name) {
+        if (!params || params[name] === undefined || params[name] === null) return m;
+        var v = params[name];
+        return typeof v === 'number' ? fmtInt(v) : String(v);
+      });
+    }
+
+    function fmtInt(n) { return intFmt ? intFmt.format(n) : String(Math.round(n)); }
+    function fmtDec(n) { return decFmt ? decFmt.format(n) : String(Math.round(n * 10) / 10); }
+    function fmtPercent(fraction) { return pctFmt ? pctFmt.format(fraction) : Math.round(fraction * 100) + '%'; }
+    function fmtClock(d) { return clockFmt ? clockFmt.format(d) : d.toTimeString().slice(0, 5); }
+    function fmtDate(d) { return dateFmt ? dateFmt.format(d) : d.toDateString(); }
+
+    function ago(d) {
+      var s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+      if (s < 60) return t('agoSec', { n: s });
+      var m = Math.round(s / 60);
+      if (m < 60) return t('agoMin', { n: m });
+      var h = Math.round(m / 60);
+      if (h < 48) return t('agoHour', { n: h });
+      return t('agoDay', { n: Math.round(h / 24) });
+    }
+
+    // Static texts in the HTML.
+    document.documentElement.lang = tag;
+    document.title = t('pageTitle');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (node) {
+      node.textContent = t(node.getAttribute('data-i18n'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (node) {
+      node.setAttribute('aria-label', t(node.getAttribute('data-i18n-aria')));
+    });
+
+    window.CD_I18N = {
+      lang: lang, t: t, ago: ago,
+      int: fmtInt, dec: fmtDec, percent: fmtPercent, clock: fmtClock, date: fmtDate
+    };
+  })();
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+          integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- Environment values (project address and publishable key). Generated by
+       `dart run tool/gen_web_config.dart`; see web_viewer/config.example.js. -->
+  <script src="config.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // ---- Configuration: values come from config.js, nothing is written here ---
+    // The key is meant to be public (Row Level Security protects the data and
+    // this page only calls the public RPC get_shared_view). NEVER use a
+    // service_role / secret key here.
+    var ENV = window.CUNGDOAN_CONFIG || {};
+    var CONFIG = {
+      SUPABASE_URL: String(ENV.SUPABASE_URL || '').replace(/\/+$/, ''),
+      SUPABASE_KEY: String(ENV.SUPABASE_ANON_KEY || ''),
+      // Where the "Get the app" button goes (store listing or landing page).
+      // Empty hides the button.
+      APP_URL: String(ENV.APP_URL || ''),
+      // Map tiles. The public OpenStreetMap server is the default.
+      TILE_URL: String(ENV.TILE_URL || '') || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      // Credit shown on the map. With the default OpenStreetMap server it is
+      // OpenStreetMap; with another TILE_URL only what TILE_ATTRIBUTION says.
+      TILE_ATTRIBUTION: String(ENV.TILE_URL || '') ? String(ENV.TILE_ATTRIBUTION || '') : '',
+      USES_DEFAULT_TILES: !String(ENV.TILE_URL || ''),
+      REFRESH_MS: 15000,
+      REQUEST_TIMEOUT_MS: 12000,
+      // A position older than this is shown as "no signal".
+      STALE_MIN: 5
+    };
+    // The page cannot work without the project address and key, or when they
+    // are still the placeholders of config.example.js.
+    var configured = /^https?:\/\/[^\s]+$/i.test(CONFIG.SUPABASE_URL) &&
+      CONFIG.SUPABASE_KEY.length > 0 &&
+      !/YOUR[-_]/i.test(CONFIG.SUPABASE_URL + CONFIG.SUPABASE_KEY);
+    // ------------------------------------------------------------------------
+
+    var I18N = window.CD_I18N;
+    var t = I18N.t;
+    var $ = function (id) { return document.getElementById(id); };
+
+    // Every string from the API goes through textContent / createTextNode.
+    // Nothing from the API is ever written with innerHTML.
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+    function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+    // Static, trusted SVG for the full-area states (no API data inside).
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function icon(paths) {
+      var s = document.createElementNS(SVG_NS, 'svg');
+      s.setAttribute('viewBox', '0 0 24 24');
+      s.setAttribute('fill', 'none');
+      s.setAttribute('stroke', 'currentColor');
+      s.setAttribute('stroke-width', '2');
+      s.setAttribute('stroke-linecap', 'round');
+      s.setAttribute('stroke-linejoin', 'round');
+      s.setAttribute('aria-hidden', 'true');
+      paths.forEach(function (d) {
+        var p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('d', d);
+        s.appendChild(p);
+      });
+      return s;
+    }
+    var ICONS = {
+      cloud: ['M17.5 19a4.5 4.5 0 1 0-1-8.9A6 6 0 0 0 4.7 12 3.5 3.5 0 0 0 6 19h11.5z', 'M4 4l16 16'],
+      clock: ['M12 7v5l3 2', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+      link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1']
+    };
+
+    function safeUrl(u) {
+      try {
+        var parsed = new URL(u);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '#';
+      } catch (e) { return '#'; }
+    }
+    function finiteNumber(v) {
+      return typeof v === 'number' && isFinite(v) ? v : null;
+    }
+    function validCoord(lat, lng) {
+      return finiteNumber(lat) !== null && finiteNumber(lng) !== null &&
+             Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    }
+    function parseTime(v) {
+      if (!v) return null;
+      var t = new Date(v);
+      return isNaN(t.getTime()) ? null : t;
+    }
+    // Dates, times, numbers and relative times come from the i18n block above.
+    var fmtClock = I18N.clock;
+    var fmtDate = I18N.date;
+    var ago = I18N.ago;
+    // First letter of a name for the avatar (works with Vietnamese letters).
+    function initial(name) {
+      var chars = Array.from(String(name || '').trim());
+      return chars.length ? chars[0].toUpperCase() : '?';
+    }
+
+    // ---- Token -------------------------------------------------------------
+    var token = new URLSearchParams(location.search).get('t') || '';
+    var tokenOk = /^[A-Za-z0-9_-]{8,128}$/.test(token);
+
+    // ---- Map ---------------------------------------------------------------
+    var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([16.0, 106.0], 5);
+    L.control.zoom({ zoomInTitle: t('zoomIn'), zoomOutTitle: t('zoomOut') }).addTo(map);
+    L.control.attribution({ prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' }).addTo(map);
+    L.tileLayer(CONFIG.TILE_URL, {
+      maxZoom: 19,
+      // Plain text only: an operator-provided credit is never treated as HTML.
+      attribution: CONFIG.USES_DEFAULT_TILES
+        ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        : String(CONFIG.TILE_ATTRIBUTION).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+          })
+    }).addTo(map);
+    var layer = L.layerGroup().addTo(map);
+    var fitted = false;
+    var lastBounds = null;
+
+    var fitBtn = L.control({ position: 'topright' });
+    fitBtn.onAdd = function () {
+      var b = el('button', 'btn secondary', t('fitGroup'));
+      b.type = 'button';
+      L.DomEvent.disableClickPropagation(b);
+      b.addEventListener('click', function () {
+        if (lastBounds && lastBounds.isValid()) map.fitBounds(lastBounds, { padding: [40, 40], maxZoom: 16 });
+      });
+      return b;
+    };
+    fitBtn.addTo(map);
+
+    // ---- State screens -----------------------------------------------------
+    function showState(title, message, withRetry, kind) {
+      var box = $('state').querySelector('.box');
+      clear(box);
+      var badge = el('div', kind === 'bad' ? 'badge bad' : 'badge');
+      badge.appendChild(icon(ICONS[kind === 'bad' ? 'cloud' : (kind === 'link' ? 'link' : 'clock')]));
+      box.appendChild(badge);
+      box.appendChild(el('h2', null, title));
+      box.appendChild(el('p', null, message));
+      if (withRetry) {
+        var b = el('button', 'btn', t('retry'));
+        b.type = 'button';
+        b.addEventListener('click', function () { refresh(true); });
+        box.appendChild(b);
+      }
+      $('state').classList.add('show');
+    }
+    function hideState() { $('state').classList.remove('show'); }
+    function setBanner(message) {
+      var b = $('banner');
+      b.textContent = message || '';
+      b.classList.toggle('show', !!message);
+    }
+    function setSosBanner(names) {
+      var b = $('sosBanner');
+      if (!names.length) { b.textContent = ''; b.classList.remove('show'); return; }
+      b.textContent = t('sosBanner', { n: names.length, names: names.join(', ') });
+      b.classList.add('show');
+    }
+
+    // ---- Data --------------------------------------------------------------
+    var hasData = false;
+    var current = null;
+    var currentMembers = [];
+    var routeKm = null;
+    var timer = null;
+    var inFlight = false;
+    // Only the first successful load counts as a "view"; refreshes do not.
+    var registered = false;
+
+    function fetchView() {
+      var ctrl = new AbortController();
+      var to = setTimeout(function () { ctrl.abort(); }, CONFIG.REQUEST_TIMEOUT_MS);
+      return fetch(CONFIG.SUPABASE_URL + '/rest/v1/rpc/get_shared_view', {
+        method: 'POST',
+        headers: {
+          'apikey': CONFIG.SUPABASE_KEY,
+          'Authorization': 'Bearer ' + CONFIG.SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_token: token, p_register: !registered }),
+        signal: ctrl.signal,
+        cache: 'no-store'
+      }).then(function (res) {
+        clearTimeout(to);
+        if (!res.ok) throw new Error('http ' + res.status);
+        return res.json();
+      }, function (err) { clearTimeout(to); throw err; });
+    }
+
+    function refresh(manual) {
+      if (!tokenOk || inFlight) return;
+      inFlight = true;
+      fetchView().then(function (data) {
+        inFlight = false;
+        if (data && data.error === 'expired') {
+          stop();
+          hasData = false;
+          setBanner('');
+          setSosBanner([]);
+          clear($('panel'));
+          $('progress').classList.remove('show');
+          $('tripSub').textContent = t('expiredSub');
+          showState(t('expiredTitle'), t('expiredText'), false, 'clock');
+          return;
+        }
+        if (!data || typeof data !== 'object' || data.error) {
+          throw new Error('bad payload');
+        }
+        registered = true;
+        hasData = true;
+        current = data;
+        hideState();
+        setBanner('');
+        render(data);
+      }).catch(function () {
+        inFlight = false;
+        if (hasData) {
+          setBanner(t('offlineBanner'));
+        } else {
+          $('tripSub').textContent = t('errorSub');
+          showState(t('errorTitle'), t('errorText'), true, 'bad');
+        }
+      });
+    }
+
+    function start() {
+      stop();
+      timer = setInterval(function () { if (!document.hidden) refresh(false); }, CONFIG.REFRESH_MS);
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+
+    // ---- Rendering ---------------------------------------------------------
+    function statusOf(m, updated) {
+      if (m.status === 'sos') return 'sos';
+      var stale = !updated || (Date.now() - updated.getTime()) > CONFIG.STALE_MIN * 60000;
+      if (stale) return 'nosignal';
+      if (m.status === 'paused') return 'paused';
+      return 'ok';
+    }
+    function statusText(kind) {
+      return {
+        ok: t('statusOk'), sos: t('statusSos'), nosignal: t('statusNoSignal'), paused: t('statusPaused')
+      }[kind] || '';
+    }
+    function cssColor(v) {
+      return typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : null;
+    }
+
+    function pinIcon(kind, color) {
+      var d = el('div', 'pin ' + kind);
+      var c = cssColor(color);
+      d.style.background = c || '#16775f';
+      return L.divIcon({ html: d, className: '', iconSize: [26, 26], iconAnchor: [13, 13] });
+    }
+
+    // ---- Distance along the planned route ---------------------------------
+    // get_shared_view returns no "distance covered", so it is estimated from
+    // the planned route: the position is projected on the closest segment and
+    // the route length before that point is reported. A position more than
+    // ROUTE_MAX_OFF_KM from the route gets no estimate.
+    var ROUTE_MAX_OFF_KM = 2;
+    function kmBetween(a, b) {
+      var rad = Math.PI / 180;
+      var dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
+      var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+    function routeLengths(line) {
+      var cum = [0];
+      for (var i = 1; i < line.length; i++) cum.push(cum[i - 1] + kmBetween(line[i - 1], line[i]));
+      return cum;
+    }
+    // Km covered along `line` (cum = routeLengths(line)), or null if unknown.
+    function coveredKm(line, cum, lat, lng) {
+      var best = null, bestOff = Infinity;
+      var cosLat = Math.cos(lat * Math.PI / 180);
+      for (var i = 1; i < line.length; i++) {
+        var a = line[i - 1], b = line[i];
+        // Flat approximation around the point: fine within one segment.
+        var ax = (a[1] - lng) * cosLat, ay = a[0] - lat;
+        var dx = (b[1] - a[1]) * cosLat, dy = b[0] - a[0];
+        var len2 = dx * dx + dy * dy;
+        var t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+        var near = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        var off = kmBetween([lat, lng], near);
+        if (off < bestOff) {
+          bestOff = off;
+          best = cum[i - 1] + kmBetween(a, near);
+        }
+      }
+      return bestOff <= ROUTE_MAX_OFF_KM ? best : null;
+    }
+
+    function render(data) {
+      var trip = data.trip || {};
+      $('tripName').textContent = trip.name ? String(trip.name) : t('tripDefault');
+      var sub = [];
+      if (data.label) sub.push(t('forPerson', { label: String(data.label) }));
+      sub.push(data.scope === 'group' ? t('scopeGroup') : t('scopeSingle'));
+      if (trip.status === 'ended') sub.push(t('tripEnded'));
+      $('tripSub').textContent = sub.join(' · ');
+
+      layer.clearLayers();
+      var bounds = L.latLngBounds([]);
+
+      var route = Array.isArray(data.route) ? data.route : [];
+      var line = [];
+      route.forEach(function (p) {
+        if (Array.isArray(p) && validCoord(p[0], p[1])) line.push([p[0], p[1]]);
+      });
+      if (line.length > 1) {
+        L.polyline(line, { color: '#16775f', weight: 5, opacity: 0.8 }).addTo(layer);
+        bounds.extend(line);
+      }
+
+      var waypoints = Array.isArray(data.waypoints) ? data.waypoints : [];
+      waypoints.forEach(function (w) {
+        if (!w || !validCoord(w.lat, w.lng)) return;
+        var m = L.marker([w.lat, w.lng], {
+          icon: L.divIcon({ html: el('div', 'wp'), className: '', iconSize: [18, 18], iconAnchor: [9, 9] })
+        });
+        m.bindTooltip(el('span', null, w.name || t('waypointDefault')));
+        m.addTo(layer);
+        bounds.extend([w.lat, w.lng]);
+      });
+
+      var members = (Array.isArray(data.members) ? data.members : []).filter(function (m) {
+        return m && validCoord(m.lat, m.lng);
+      });
+      members.forEach(function (m) {
+        var updated = parseTime(m.updated_at);
+        var kind = statusOf(m, updated);
+        var marker = L.marker([m.lat, m.lng], { icon: pinIcon(kind, m.color), zIndexOffset: kind === 'sos' ? 1000 : 0 });
+        var pop = el('div');
+        pop.appendChild(el('strong', null, m.name || t('memberDefault')));
+        pop.appendChild(el('div', null, statusText(kind)));
+        if (finiteNumber(m.speed_kmh) !== null) pop.appendChild(el('div', null, t('speedKmh', { n: Math.round(m.speed_kmh) })));
+        if (updated) pop.appendChild(el('div', null, t('updatedAgo', { ago: ago(updated) })));
+        marker.bindPopup(pop);
+        marker.addTo(layer);
+        m._marker = marker;
+        bounds.extend([m.lat, m.lng]);
+      });
+
+      // Own estimate per member (not an API field): km covered on the route.
+      var cum = line.length > 1 ? routeLengths(line) : null;
+      routeKm = cum ? cum[cum.length - 1] : null;
+      members.forEach(function (m) {
+        m.coveredKm = cum ? coveredKm(line, cum, m.lat, m.lng) : null;
+      });
+
+      lastBounds = bounds;
+      if (!fitted && bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+        fitted = true;
+      }
+
+      currentMembers = members;
+      renderPanel(data, members);
+    }
+
+    // Progress strip in the header: how far along the route the group is.
+    function renderProgress(members) {
+      var box = $('progress');
+      clear(box);
+      var withKm = members.filter(function (m) { return finiteNumber(m.coveredKm) !== null; });
+      if (!routeKm || !withKm.length) { box.classList.remove('show'); return; }
+      var far = 0;
+      withKm.forEach(function (m) { if (m.coveredKm > far) far = m.coveredKm; });
+      var pct = Math.max(0, Math.min(100, far / routeKm * 100));
+
+      var label = el('div', 'progress-label');
+      var left = el('span');
+      left.appendChild(el('strong', null, t('progressDistance', { done: Math.round(far), total: Math.round(routeKm) })));
+      left.appendChild(document.createTextNode(' ' + t('progressOnRoute')));
+      label.appendChild(left);
+      label.appendChild(el('span', null, I18N.percent(pct / 100)));
+      box.appendChild(label);
+
+      var track = el('div', 'track');
+      var fill = el('div', 'fill');
+      fill.style.width = pct + '%';
+      track.appendChild(fill);
+      withKm.forEach(function (m) {
+        var kind = statusOf(m, parseTime(m.updated_at));
+        var d = el('span', 'who ' + kind);
+        d.style.left = Math.max(0, Math.min(100, m.coveredKm / routeKm * 100)) + '%';
+        d.title = m.name ? String(m.name) : t('memberDefault');
+        track.appendChild(d);
+      });
+      box.appendChild(track);
+      box.classList.add('show');
+    }
+
+    function tile(k, v, unit, note, cls) {
+      var t = el('div', 'tile' + (cls ? ' ' + cls : ''));
+      t.appendChild(el('div', 'k', k));
+      var val = el('div', 'v', v);
+      if (unit) val.appendChild(el('small', null, unit));
+      t.appendChild(val);
+      if (note) t.appendChild(el('div', 'n', note));
+      return t;
+    }
+
+    function heading(text, count) {
+      var h = el('h2', null, text);
+      if (count !== undefined) h.appendChild(el('span', 'count', count));
+      return h;
+    }
+
+    function renderPanel(data, members) {
+      var panel = $('panel');
+      clear(panel);
+
+      var sosNames = [];
+      members.forEach(function (m) {
+        if (statusOf(m, parseTime(m.updated_at)) === 'sos') sosNames.push(m.name ? String(m.name) : t('memberSomeone'));
+      });
+      setSosBanner(sosNames);
+      renderProgress(members);
+
+      // ETA cards first: the question relatives ask is "when do they arrive?"
+      var eta = data.eta && typeof data.eta === 'object' ? data.eta : null;
+      if (eta) {
+        var etaAt = parseTime(eta.eta_at);
+        var late = finiteNumber(eta.late_by_min) !== null && eta.late_by_min > 0;
+        var dist = finiteNumber(eta.distance_km);
+        var computed = parseTime(eta.computed_at);
+        if (etaAt || dist !== null || late) {
+          panel.appendChild(heading(t('etaHeading')));
+          var tiles = el('div', 'tiles');
+          if (etaAt) {
+            var etaNote = computed ? t('etaNoteComputed', { date: fmtDate(etaAt), time: fmtClock(computed) }) : fmtDate(etaAt);
+            tiles.appendChild(tile(t('etaExpected'), fmtClock(etaAt), null, etaNote, dist === null && !late ? 'wide' : ''));
+          }
+          if (dist !== null) {
+            tiles.appendChild(tile(t('etaRemaining'), I18N.dec(dist), t('unitKm'), null, ''));
+          }
+          if (late) {
+            tiles.appendChild(tile(t('etaLate'), I18N.dec(eta.late_by_min), t('unitMin'), null, 'late wide'));
+          }
+          panel.appendChild(tiles);
+        }
+      }
+
+      panel.appendChild(heading(t('locationsHeading'), members.length ? t('peopleCount', { n: members.length }) : undefined));
+      if (members.length === 0) {
+        panel.appendChild(el('div', 'empty', t('noLocations')));
+      }
+      var list = el('div', 'members');
+      // People who need help first, then the rest in the original order.
+      var ordered = members.map(function (m, i) { return { m: m, i: i, k: statusOf(m, parseTime(m.updated_at)) }; });
+      ordered.sort(function (a, b) {
+        var pa = a.k === 'sos' ? 0 : 1, pb = b.k === 'sos' ? 0 : 1;
+        return pa - pb || a.i - b.i;
+      });
+      ordered.forEach(function (o) {
+        var m = o.m, kind = o.k;
+        var updated = parseTime(m.updated_at);
+        var row = el('button', 'member' + (kind === 'sos' ? ' sos' : ''));
+        row.type = 'button';
+        row.addEventListener('click', function () {
+          map.setView([m.lat, m.lng], Math.max(map.getZoom(), 15));
+          if (m._marker) m._marker.openPopup();
+          if (window.matchMedia('(max-width: 899px)').matches) {
+            $('map').scrollIntoView({ block: 'nearest' });
+          }
+        });
+
+        var av = el('span', 'avatar ' + kind, initial(m.name));
+        var c = cssColor(m.color);
+        if (c) av.style.background = c;
+        row.appendChild(av);
+
+        var info = el('div', 'body');
+        info.appendChild(el('div', 'name', m.name || t('memberDefault')));
+        var meta = [];
+        if (finiteNumber(m.speed_kmh) !== null) meta.push(t('speedKmh', { n: Math.round(m.speed_kmh) }));
+        if (finiteNumber(m.coveredKm) !== null && routeKm) {
+          meta.push(t('routeCovered', { done: Math.round(m.coveredKm), total: Math.round(routeKm) }));
+        }
+        meta.push(updated ? t('updatedAgo', { ago: ago(updated) }) : t('timeUnknown'));
+        info.appendChild(el('div', 'meta', meta.join(' · ')));
+        row.appendChild(info);
+
+        row.appendChild(el('span', 'pill ' + kind, statusText(kind)));
+        list.appendChild(row);
+      });
+      panel.appendChild(list);
+
+      var milestones = Array.isArray(data.milestones) ? data.milestones : [];
+      if (milestones.length) {
+        panel.appendChild(heading(t('stagesHeading')));
+        var steps = el('ol', 'steps');
+        var nextFound = false;
+        milestones.forEach(function (ms, idx) {
+          if (!ms) return;
+          var actual = parseTime(ms.actual_at);
+          var planned = parseTime(ms.planned_at);
+          var cls = 'step';
+          var right = '';
+          var mark = String(idx + 1);
+          if (actual) { cls += ' done'; right = t('stagePassed', { time: fmtClock(actual) }); mark = '\u2713'; }
+          else {
+            if (!nextFound) { cls += ' next'; nextFound = true; right = t('stageNext'); }
+            if (planned) right += (right ? ' \u00b7 ' : '') + t('stageExpected', { time: fmtClock(planned) });
+          }
+          var row = el('li', cls);
+          row.appendChild(el('span', 'ico', mark));
+          row.appendChild(el('span', 'txt', ms.name || t('stageDefault')));
+          row.appendChild(el('span', 'when', right));
+          steps.appendChild(row);
+        });
+        panel.appendChild(steps);
+      }
+    }
+
+    // ---- Start -------------------------------------------------------------
+    if (CONFIG.APP_URL) {
+      $('appBtn').href = safeUrl(CONFIG.APP_URL);
+    } else {
+      $('appBtn').style.display = 'none';
+    }
+
+    if (!configured) {
+      clear($('panel'));
+      showState(t('notConfiguredTitle'), t('notConfiguredText'), false, 'bad');
+      $('tripSub').textContent = t('notConfiguredSub');
+      return;
+    }
+
+    if (!tokenOk) {
+      clear($('panel'));
+      showState(t('invalidTitle'), t('invalidText'), false, 'link');
+      $('tripSub').textContent = t('invalidSub');
+      return;
+    }
+
+    // Relative times ("2 minutes ago") age on their own between refreshes.
+    // Only the list is redrawn so an open map popup is not closed.
+    setInterval(function () {
+      if (hasData && current && !document.hidden) renderPanel(current, currentMembers);
+    }, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refresh(false);
+    });
+
+    refresh(true);
+    start();
+  })();
+  </script>
+</body>
+</html>
